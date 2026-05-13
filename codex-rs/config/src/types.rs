@@ -81,6 +81,35 @@ impl fmt::Display for SessionPickerViewMode {
     }
 }
 
+/// Controls how the TUI markdown renderer draws borders between rows in
+/// box-drawing tables.
+#[derive(Serialize, Deserialize, Debug, Default, Copy, Clone, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum TableRowSeparator {
+    /// Draw a border only under the header row. This is the default and
+    /// matches Codex's historical rendering.
+    #[default]
+    HeaderOnly,
+    /// Draw a border between every pair of body rows in addition to the
+    /// header separator, producing a "full grid" table.
+    Always,
+}
+
+impl TableRowSeparator {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::HeaderOnly => "header-only",
+            Self::Always => "always",
+        }
+    }
+}
+
+impl fmt::Display for TableRowSeparator {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Determine where Codex should store CLI auth credentials.
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -720,6 +749,12 @@ pub struct Tui {
     /// Preferred layout for resume/fork session picker results.
     #[serde(default)]
     pub session_picker_view: Option<SessionPickerViewMode>,
+
+    /// Controls whether box-drawing tables in the markdown renderer draw a
+    /// horizontal border between every body row (`always`) or only below the
+    /// header row (`header-only`, the default).
+    #[serde(default)]
+    pub table_row_separator: TableRowSeparator,
 
     /// Keybinding overrides for the TUI.
     ///

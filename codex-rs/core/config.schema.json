@@ -2421,6 +2421,25 @@
       },
       "type": "object"
     },
+    "TableRowSeparator": {
+      "description": "Controls how the TUI markdown renderer draws borders between rows in box-drawing tables.",
+      "oneOf": [
+        {
+          "description": "Draw a border only under the header row. This is the default and matches Codex's historical rendering.",
+          "enum": [
+            "header-only"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Draw a border between every pair of body rows in addition to the header separator, producing a \"full grid\" table.",
+          "enum": [
+            "always"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "ThreadStoreToml": {
       "oneOf": [
         {
@@ -2743,6 +2762,15 @@
           "default": true,
           "description": "Color status line items with colors derived from the active syntax theme. Defaults to `true`.",
           "type": "boolean"
+        },
+        "table_row_separator": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/TableRowSeparator"
+            }
+          ],
+          "default": "header-only",
+          "description": "Controls whether box-drawing tables in the markdown renderer draw a horizontal border between every body row (`always`) or only below the header row (`header-only`, the default)."
         },
         "terminal_resize_reflow_max_rows": {
           "default": null,

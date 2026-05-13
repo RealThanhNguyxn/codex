@@ -1531,6 +1531,10 @@ async fn run_ratatui_app(
         config.startup_warnings.push(w);
     }
 
+    // Install the user-configured markdown table row separator preference so
+    // the renderer can honor it without plumbing Config through every caller.
+    crate::markdown_render::set_table_row_separator(config.tui_table_row_separator);
+
     set_default_client_residency_requirement(config.enforce_residency.value());
     let active_profile = config.active_profile.clone();
     let should_show_trust_screen = should_show_trust_screen(&config);

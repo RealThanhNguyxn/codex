@@ -42,6 +42,7 @@ use crate::render::line_utils::push_owned_lines;
 use crate::wrapping::RtOptions;
 use crate::wrapping::adaptive_wrap_line;
 use crate::wrapping::word_wrap_line;
+use codex_config::types::TableRowSeparator;
 use codex_utils_string::normalize_markdown_hash_location_suffix;
 use dirs::home_dir;
 use pulldown_cmark::Alignment;
@@ -285,13 +286,68 @@ pub(crate) fn render_markdown_text_with_width_and_cwd(
     width: Option<usize>,
     cwd: Option<&Path>,
 ) -> Text<'static> {
-    let mut options = Options::empty();
-    options.insert(Options::ENABLE_STRIKETHROUGH);
-    options.insert(Options::ENABLE_TABLES);
-    let parser = Parser::new_ext(input, options).into_offset_iter();
-    let mut w = Writer::new(input, parser, width, cwd);
+    render_markdown_text_with_options(
+        input,
+        width,
+        cwd,
+        MarkdownRenderOptions {
+            table_row_separator: active_table_row_separator(),
+        },
+    )
+}
+
+/// Optional knobs that influence markdown rendering.
+///
+/// Callers that need to honor user config (for example, table row separator
+/// preferences) use this struct. Defaults preserve the historical behavior so
+/// call sites that opt out of configuration continue to render identically.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct MarkdownRenderOptions {
+    pub(crate) table_row_separator: TableRowSeparator,
+}
+
+/// Render markdown with explicit options; the single knob today is table row
+/// separators but this struct is the extension point for future options.
+pub(crate) fn render_markdown_text_with_options(
+    input: &str,
+    width: Option<usize>,
+    cwd: Option<&Path>,
+    options: MarkdownRenderOptions,
+) -> Text<'static> {
+    let mut parser_options = Options::empty();
+    parser_options.insert(Options::ENABLE_STRIKETHROUGH);
+    parser_options.insert(Options::ENABLE_TABLES);
+    let parser = Parser::new_ext(input, parser_options).into_offset_iter();
+    let mut w = Writer::new(input, parser, width, cwd, options);
     w.run();
     w.text
+}
+
+/// Tri-state encoding of the process-wide `TableRowSeparator` override:
+/// `0` is "not set" (use the enum default), `1` is `HeaderOnly`, and `2` is
+/// `Always`. An atomic keeps this thread-safe without forcing call sites to
+/// plumb Config through helper signatures that do not otherwise need it.
+static TABLE_ROW_SEPARATOR_OVERRIDE: std::sync::atomic::AtomicU8 =
+    std::sync::atomic::AtomicU8::new(0);
+
+/// Install the active [`TableRowSeparator`] for this process. Called once at
+/// TUI startup from the resolved [`Config`]. The renderer reads this value so
+/// call sites that do not otherwise have access to `Config` (streaming controller,
+/// history cells, plan renderer) stay untouched.
+pub(crate) fn set_table_row_separator(mode: TableRowSeparator) {
+    let encoded = match mode {
+        TableRowSeparator::HeaderOnly => 1,
+        TableRowSeparator::Always => 2,
+    };
+    TABLE_ROW_SEPARATOR_OVERRIDE.store(encoded, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn active_table_row_separator() -> TableRowSeparator {
+    match TABLE_ROW_SEPARATOR_OVERRIDE.load(std::sync::atomic::Ordering::Relaxed) {
+        2 => TableRowSeparator::Always,
+        // `0` (unset) and `1` (`HeaderOnly`) map to the current default.
+        _ => TableRowSeparator::HeaderOnly,
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -360,13 +416,20 @@ where
     current_line_style: Style,
     current_line_in_code_block: bool,
     table_state: Option<TableState>,
+    render_options: MarkdownRenderOptions,
 }
 
 impl<'a, I> Writer<'a, I>
 where
     I: Iterator<Item = (Event<'a>, Range<usize>)>,
 {
-    fn new(input: &'a str, iter: I, wrap_width: Option<usize>, cwd: Option<&Path>) -> Self {
+    fn new(
+        input: &'a str,
+        iter: I,
+        wrap_width: Option<usize>,
+        cwd: Option<&Path>,
+        render_options: MarkdownRenderOptions,
+    ) -> Self {
         Self {
             input,
             iter,
@@ -394,6 +457,7 @@ where
             current_line_style: Style::default(),
             current_line_in_code_block: false,
             table_state: None,
+            render_options,
         }
     }
 
@@ -1064,13 +1128,21 @@ where
             border_style,
         ));
         out.push(self.render_border_line('├', '┼', '┤', &column_widths, border_style));
-        for row in &rows {
+        let draw_row_separators = matches!(
+            self.render_options.table_row_separator,
+            TableRowSeparator::Always
+        );
+        let row_count = rows.len();
+        for (idx, row) in rows.iter().enumerate() {
             out.extend(self.render_table_row(
                 row,
                 &column_widths,
                 &table_state.alignments,
                 border_style,
             ));
+            if draw_row_separators && idx + 1 < row_count {
+                out.push(self.render_border_line('├', '┼', '┤', &column_widths, border_style));
+            }
         }
         out.push(self.render_border_line('└', '┴', '┘', &column_widths, border_style));
         RenderedTableLines {
@@ -2162,7 +2234,13 @@ mod tests {
         cell.hard_break();
         cell.push_span("second line".into());
 
-        let writer = W::new("", std::iter::empty(), Some(80), /*cwd*/ None);
+        let writer = W::new(
+            "",
+            std::iter::empty(),
+            Some(80),
+            /*cwd*/ None,
+            MarkdownRenderOptions::default(),
+        );
         let wrapped = writer.wrap_cell(&cell, /*width*/ 40);
         let rendered = wrapped
             .iter()

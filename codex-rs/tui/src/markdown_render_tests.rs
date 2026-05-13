@@ -1451,6 +1451,55 @@ fn table_renders_unicode_box() {
     );
 }
 
+/// When `[tui].table_row_separator` is `always`, every body row gets a
+/// horizontal border above it. The trailing row still uses the existing
+/// `└─┴─┘` bottom cap so the table remains closed.
+#[test]
+fn table_row_separators_always_draws_border_between_body_rows() {
+    let md = "| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |\n";
+    let options = super::MarkdownRenderOptions {
+        table_row_separator: codex_config::types::TableRowSeparator::Always,
+    };
+    let text = super::render_markdown_text_with_options(
+        md, /*width*/ None, /*cwd*/ None, options,
+    );
+    let lines: Vec<String> = text
+        .lines
+        .iter()
+        .map(|line| line.spans.iter().map(|span| span.content.clone()).collect())
+        .collect();
+
+    assert_eq!(
+        lines,
+        vec![
+            "┌─────┬─────┐".to_string(),
+            "│ A   │ B   │".to_string(),
+            "├─────┼─────┤".to_string(),
+            "│ 1   │ 2   │".to_string(),
+            "├─────┼─────┤".to_string(),
+            "│ 3   │ 4   │".to_string(),
+            "├─────┼─────┤".to_string(),
+            "│ 5   │ 6   │".to_string(),
+            "└─────┴─────┘".to_string(),
+        ]
+    );
+}
+
+/// Verifies the default `header_only` mode preserves today's output even when
+/// the table has multiple body rows, so the new option stays opt-in.
+#[test]
+fn table_row_separators_header_only_matches_default_behavior() {
+    let md = "| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n";
+    let default = render_markdown_text(md);
+    let options = super::MarkdownRenderOptions {
+        table_row_separator: codex_config::types::TableRowSeparator::HeaderOnly,
+    };
+    let explicit = super::render_markdown_text_with_options(
+        md, /*width*/ None, /*cwd*/ None, options,
+    );
+    assert_eq!(default, explicit);
+}
+
 #[test]
 fn table_alignment_respects_markers() {
     let md = "| Left | Center | Right |\n|:-----|:------:|------:|\n| a | b | c |\n";

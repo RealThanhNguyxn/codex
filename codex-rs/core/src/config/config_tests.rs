@@ -50,6 +50,7 @@ use codex_config::types::OtelExporterKind;
 use codex_config::types::SandboxWorkspaceWrite;
 use codex_config::types::SessionPickerViewMode;
 use codex_config::types::SkillsConfig;
+use codex_config::types::TableRowSeparator;
 use codex_config::types::ToolSuggestDisabledTool;
 use codex_config::types::ToolSuggestDiscoverableType;
 use codex_config::types::Tui;
@@ -570,6 +571,7 @@ fn config_toml_deserializes_model_availability_nux() {
             pet: None,
             pet_anchor: TuiPetAnchor::Composer,
             session_picker_view: None,
+            table_row_separator: TableRowSeparator::HeaderOnly,
             keymap: TuiKeymap::default(),
             model_availability_nux: ModelAvailabilityNuxConfig {
                 shown_count: HashMap::from([
@@ -2559,6 +2561,40 @@ fn tui_session_picker_view_defaults_to_none() {
 }
 
 #[test]
+fn tui_table_row_separator_defaults_to_header_only() {
+    let cfg = r#"
+[tui]
+"#;
+    let parsed = toml::from_str::<ConfigToml>(cfg).expect("TOML deserialization should succeed");
+    assert_eq!(
+        parsed.tui.as_ref().map(|t| t.table_row_separator),
+        Some(TableRowSeparator::HeaderOnly),
+    );
+}
+
+#[test]
+fn tui_table_row_separator_deserializes_always() {
+    let cfg = r#"
+[tui]
+table_row_separator = "always"
+"#;
+    let parsed = toml::from_str::<ConfigToml>(cfg).expect("TOML deserialization should succeed");
+    assert_eq!(
+        parsed.tui.as_ref().map(|t| t.table_row_separator),
+        Some(TableRowSeparator::Always),
+    );
+}
+
+#[test]
+fn tui_table_row_separator_rejects_unknown_value() {
+    let cfg = r#"
+[tui]
+table_row_separator = "per-row"
+"#;
+    assert!(toml::from_str::<ConfigToml>(cfg).is_err());
+}
+
+#[test]
 fn tui_pet_defaults_to_none() {
     let cfg = r#"
 [tui]
@@ -2634,6 +2670,7 @@ fn tui_config_missing_notifications_field_defaults_to_enabled() {
             pet: None,
             pet_anchor: TuiPetAnchor::Composer,
             session_picker_view: None,
+            table_row_separator: TableRowSeparator::HeaderOnly,
             keymap: TuiKeymap::default(),
             model_availability_nux: ModelAvailabilityNuxConfig::default(),
             terminal_resize_reflow_max_rows: None,
@@ -7393,6 +7430,7 @@ async fn test_precedence_fixture_with_o3_profile() -> std::io::Result<()> {
             tui_pet: None,
             tui_pet_anchor: TuiPetAnchor::Composer,
             tui_session_picker_view: SessionPickerViewMode::Dense,
+            tui_table_row_separator: TableRowSeparator::HeaderOnly,
             otel: OtelConfig::default(),
         },
         o3_profile_config
@@ -7840,6 +7878,7 @@ async fn test_precedence_fixture_with_gpt3_profile() -> std::io::Result<()> {
         tui_pet: None,
         tui_pet_anchor: TuiPetAnchor::Composer,
         tui_session_picker_view: SessionPickerViewMode::Dense,
+        tui_table_row_separator: TableRowSeparator::HeaderOnly,
         otel: OtelConfig::default(),
     };
 
@@ -8001,6 +8040,7 @@ async fn test_precedence_fixture_with_zdr_profile() -> std::io::Result<()> {
         tui_pet: None,
         tui_pet_anchor: TuiPetAnchor::Composer,
         tui_session_picker_view: SessionPickerViewMode::Dense,
+        tui_table_row_separator: TableRowSeparator::HeaderOnly,
         otel: OtelConfig::default(),
     };
 
@@ -8147,6 +8187,7 @@ async fn test_precedence_fixture_with_gpt5_profile() -> std::io::Result<()> {
         tui_pet: None,
         tui_pet_anchor: TuiPetAnchor::Composer,
         tui_session_picker_view: SessionPickerViewMode::Dense,
+        tui_table_row_separator: TableRowSeparator::HeaderOnly,
         otel: OtelConfig::default(),
     };
 

@@ -46,6 +46,7 @@ use codex_config::types::ModelAvailabilityNuxConfig;
 use codex_config::types::Notice;
 use codex_config::types::OAuthCredentialsStoreMode;
 use codex_config::types::SessionPickerViewMode;
+use codex_config::types::TableRowSeparator;
 use codex_config::types::ToolSuggestConfig;
 use codex_config::types::ToolSuggestDisabledTool;
 use codex_config::types::ToolSuggestDiscoverable;
@@ -561,6 +562,10 @@ pub struct Config {
 
     /// Preferred layout for resume/fork session picker results.
     pub tui_session_picker_view: SessionPickerViewMode,
+
+    /// Controls whether the TUI markdown renderer draws a horizontal border
+    /// between every table body row.
+    pub tui_table_row_separator: TableRowSeparator,
 
     /// Terminal resize-reflow tuning knobs.
     pub terminal_resize_reflow: TerminalResizeReflowConfig,
@@ -3232,6 +3237,11 @@ impl Config {
                 .as_ref()
                 .and_then(|t| t.session_picker_view)
                 .or_else(|| cfg.tui.as_ref().and_then(|t| t.session_picker_view))
+                .unwrap_or_default(),
+            tui_table_row_separator: cfg
+                .tui
+                .as_ref()
+                .map(|t| t.table_row_separator)
                 .unwrap_or_default(),
             terminal_resize_reflow,
             tui_keymap: cfg
